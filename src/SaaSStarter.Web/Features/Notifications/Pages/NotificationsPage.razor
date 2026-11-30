@@ -1,0 +1,69 @@
+@page "/app/notifications"
+@attribute [Authorize]
+@inject TenantContext Tenant
+@inject NotificationService Notifications
+
+<PageTitle>@L["Notifications"]</PageTitle>
+
+<PageHeader Title="Notifications">
+    <Description>@L["Updates about your organizations."]</Description>
+    <Actions>
+        @if (items.Any(n => n.ReadUtc is null))
+        {
+            <form action="app/notifications/read" method="post">
+                <AntiforgeryToken />
+                <button type="submit" class="btn btn-outline-secondary"><Icon Name="check" Size="16" />@L["Mark all as read"]</button>
+            </form>
+        }
+    </Actions>
+</PageHeader>
+
+<section class="panel">
+    @if (items.Count == 0)
+    {
+        <EmptyState Icon="bell" Title="You're all caught up">@L["Notifications about your team appear here."]</EmptyState>
+    }
+    else
+    {
+        <ul class="rows notification-list">
+            @foreach (var n in items)
+            {
+                <li class="row-item @(n.ReadUtc is null ? "is-unread" : "")">
+                    <span class="tile"><Icon Name="@IconFor(n.Kind)" Size="18" /></span>
+                    <div class="row-main">
+                        @if (n.Link is not null)
+                        {
+                            <a class="row-title notification-text" href="@n.Link"><NotificationText Item="n" /></a>
+                        }
+                        else
+                        {
+                            <span class="row-title notification-text"><NotificationText Item="n" /></span>
+                        }
+                        <span class="row-sub">@UiText.Ago(n.CreatedUtc, L)</span>
+                    </div>
+                    @if (n.ReadUtc is null)
+                    {
+                        <span class="unread-dot" title="@L["Unread"]"></span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<Notification> items = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var userId = await Tenant.GetUserIdAsync();
+        items = userId is null ? [] : await Notifications.ListAsync(userId);
+    }
+
+    private static string IconFor(string kind) => kind switch
+    {
+        NotificationKinds.MemberJoined or NotificationKinds.MemberLeft => "members",
+        NotificationKinds.OwnershipReceived => "admin",
+        _ => "bell",
+    };
+}

@@ -1,0 +1,23 @@
+<header class="page-header">
+    <div class="page-heading">
+        @Leading
+        <div>
+            <h1>@L[Title]</h1>
+            @if (Description is not null)
+            {
+                <p class="page-description">@Description</p>
+            }
+        </div>
+    </div>
+    @if (Actions is not null)
+    {
+        <div class="page-actions">@Actions</div>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? Description { get; set; }
+    [Parameter] public RenderFragment? Leading { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

@@ -1,0 +1,64 @@
+@page "/onboarding"
+@attribute [Authorize]
+@using System.ComponentModel.DataAnnotations
+@inject TenantContext Tenant
+@inject NavigationManager Navigation
+
+<PageTitle>@L["Create your organization"]</PageTitle>
+
+<div class="focus-page">
+    <section class="panel focus-card">
+        <span class="empty-icon"><Icon Name="org" Size="22" /></span>
+        <h1>@(isAdditional ? L["Create another organization"] : L["Create your organization"])</h1>
+        <p>@L["An organization is your team's shared workspace. You can invite teammates as soon as it's ready."]</p>
+
+        <EditForm Model="Input" method="post" OnValidSubmit="CreateAsync" FormName="create-org" class="mt-4">
+            <DataAnnotationsValidator />
+            <label class="form-label" for="org-name">@L["Organization name"]</label>
+            <InputText @bind-Value="Input.Name" id="org-name" class="form-control" placeholder="@L["e.g. Acme Inc"]" />
+            <ValidationMessage For="() => Input.Name" />
+            <p class="small text-secondary mt-2 mb-4">@L["Usually your company or team name. You can change it later."]</p>
+            <button type="submit" class="btn btn-primary btn-lg w-100">@L["Create organization"]</button>
+        </EditForm>
+    </section>
+</div>
+
+@code {
+    [SupplyParameterFromForm(FormName = "create-org")]
+    private CreateOrgInput Input { get; set; } = default!;
+
+    /// <summary>/onboarding?new=true lets existing users create an additional organization.</summary>
+    [SupplyParameterFromQuery(Name = "new")]
+    private bool IsNew { get; set; }
+
+    private bool isAdditional;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+
+        var current = await Tenant.GetCurrentAsync();
+        isAdditional = current is not null;
+
+        // Users who already have an organization go straight to the app, unless they asked for a new one.
+        if (current is not null && !IsNew && HttpMethods.IsGet(HttpContext.Request.Method))
+        {
+            Navigation.NavigateTo("app");
+        }
+    }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private async Task CreateAsync()
+    {
+        await Tenant.CreateOrganizationAsync(Input.Name);
+        Navigation.NavigateTo("app");
+    }
+
+    private sealed class CreateOrgInput
+    {
+        [Required, StringLength(100, MinimumLength = 2)]
+        public string Name { get; set; } = "";
+    }
+}

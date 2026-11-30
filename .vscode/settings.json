@@ -1,0 +1,5 @@
+{
+  "dotnet.defaultSolution": "SaaSStarter.slnx",
+  "files.associations": { "*.razor": "aspnetcorerazor" },
+  "editor.formatOnSave": true
+}

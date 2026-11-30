@@ -1,0 +1,49 @@
+@inject UserPreferences Prefs
+<!DOCTYPE html>
+<html lang="@Prefs.Culture.Name" dir="@(Prefs.IsRightToLeft ? "rtl" : "ltr")" data-theme-pref="@Prefs.Theme" data-bs-theme="@(Prefs.Theme == "dark" ? "dark" : "light")" data-sidebar="@(Prefs.SidebarCollapsed ? "collapsed" : "expanded")">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <base href="/" />
+    @* Applies the saved theme (or the device's) before the first paint, so pages never flash. *@
+    <script>
+        (function () {
+            var root = document.documentElement;
+            window.__applyTheme = function () {
+                var pref = root.getAttribute('data-theme-pref') || 'system';
+                var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                root.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+            };
+            window.__applyTheme();
+            root.classList.add('js'); // lets CSS hide messages that JavaScript turns into pop-ups
+        })();
+    </script>
+    <ResourcePreloader />
+    @if (Prefs.IsRightToLeft)
+    {
+        <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.rtl.min.css"]" />
+    }
+    else
+    {
+        <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
+    }
+    <link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["SaaSStarter.Web.styles.css"]" />
+    <ImportMap />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <HeadOutlet />
+</head>
+
+<body>
+    <Routes />
+    <ReconnectModal />
+    <FeedbackHost />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="@Assets["app.js"]"></script>
+    <script src="@Assets["Components/Account/Shared/PasskeySubmit.razor.js"]" type="module"></script>
+</body>
+
+</html>

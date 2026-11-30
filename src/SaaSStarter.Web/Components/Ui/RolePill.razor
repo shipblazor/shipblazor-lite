@@ -1,0 +1,5 @@
+<span class="pill @(Role switch { OrgRole.Owner => "pill-brand", OrgRole.Admin => "pill-dark", _ => "pill-neutral" })">@L[Role.ToString()]</span>
+
+@code {
+    [Parameter] public OrgRole Role { get; set; }
+}

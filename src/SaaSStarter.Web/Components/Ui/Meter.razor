@@ -1,0 +1,22 @@
+@* Usage against a plan limit, e.g. "4 of 10". A null limit means unlimited.
+   UsedText and LimitText replace the numbers shown, e.g. "3.4 MB" of "10 GB". *@
+<div class="meter @(IsFull ? "is-full" : "")">
+    <div class="meter-row">
+        <span class="meter-label">@L[Label]</span>
+        <span class="meter-value"><strong>@(UsedText ?? Used.ToString())</strong> @(Limit is int max ? L["of {0}", LimitText ?? max.ToString()] : L["no limit"])</span>
+    </div>
+    <div class="meter-track" role="progressbar" aria-label="@L[Label]" aria-valuenow="@Used" aria-valuemin="0" aria-valuemax="@(Limit ?? Used)">
+        <span class="meter-fill" style="width: @Percent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public int Used { get; set; }
+    [Parameter] public int? Limit { get; set; }
+    [Parameter] public string? UsedText { get; set; }
+    [Parameter] public string? LimitText { get; set; }
+
+    private bool IsFull => Limit is int max && Used >= max;
+    private double Percent => Limit is int max && max > 0 ? Math.Min(100, Math.Round(Used * 100.0 / max, 1)) : Used > 0 ? 6 : 0;
+}

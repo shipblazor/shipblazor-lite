@@ -1,0 +1,75 @@
+@page "/app/activity"
+@attribute [Authorize]
+@inject TenantContext Tenant
+@inject AuditLog Audit
+@inject NavigationManager Navigation
+
+<PageTitle>@L["Activity"]</PageTitle>
+
+@if (current is not null)
+{
+    <PageHeader Title="Activity">
+        <Description>@L["Who did what in {0}, newest first.", current.Name]</Description>
+    </PageHeader>
+
+    @if (!canView)
+    {
+        <section class="panel"><EmptyState Icon="admin" Title="Only owners and admins can see the activity log" /></section>
+    }
+    else
+    {
+        <section class="panel">
+            @if (events.Count == 0)
+            {
+                <EmptyState Icon="dashboard" Title="No activity yet" />
+            }
+            else
+            {
+                <ul class="rows activity-list">
+                    @foreach (var e in events)
+                    {
+                        <li class="row-item">
+                            @if (e.ActorEmail is not null)
+                            {
+                                <Avatar Email="@e.ActorEmail" Size="sm" />
+                            }
+                            else
+                            {
+                                <span class="tile" style="width: 26px; height: 26px"><Icon Name="sparkles" Size="14" /></span>
+                            }
+                            <div class="row-main">
+                                <span class="activity-text"><AuditText Event="e" /></span>
+                                @if (e.ImpersonatorEmail is not null)
+                                {
+                                    <span class="row-sub">@L["by {0} in support mode", e.ImpersonatorEmail]</span>
+                                }
+                            </div>
+                            <span class="row-meta" title="@e.CreatedUtc.ToString("u")">@UiText.Ago(e.CreatedUtc, L)</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+}
+
+@code {
+    private Membership? current;
+    private bool canView;
+    private IReadOnlyList<AuditEvent> events = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        current = await Tenant.GetCurrentAsync();
+        if (current is null)
+        {
+            Navigation.NavigateTo("onboarding");
+            return;
+        }
+        canView = current.Role >= OrgRole.Admin;
+        if (canView)
+        {
+            events = await Audit.GetAsync(current.OrganizationId);
+        }
+    }
+}

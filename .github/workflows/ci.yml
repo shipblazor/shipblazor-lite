@@ -1,0 +1,55 @@
+# Builds the solution and runs the integration tests on every push and pull request:
+# once on SQLite and once on PostgreSQL, so both databases stay working.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore SaaSStarter.slnx
+
+      - name: Build
+        run: dotnet build SaaSStarter.slnx --no-restore -c Release
+
+      - name: Test
+        run: dotnet test --solution SaaSStarter.slnx --no-build -c Release
+        env:
+          TEST_POSTGRES: ${{ matrix.database == 'postgres' && 'Host=localhost;Username=postgres;Password=postgres' || '' }}
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t saasstarter:ci .

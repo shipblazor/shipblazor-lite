@@ -1,0 +1,197 @@
+@page "/app/settings"
+@attribute [Authorize]
+@using System.ComponentModel.DataAnnotations
+@inject TenantContext Tenant
+@inject OrganizationService Organizations
+@inject NavigationManager Navigation
+
+<PageTitle>@L["Settings"]</PageTitle>
+
+@if (current is not null)
+{
+    <PageHeader Title="Settings">
+        <Description>@L["Settings for {0}.", current.Name]</Description>
+    </PageHeader>
+
+    @if (message is not null)
+    {
+        <div data-toast class="alert @(messageIsError ? "alert-danger" : "alert-success")" role="alert">@message</div>
+    }
+
+    <section class="panel">
+        <div class="panel-header">
+            <div>
+                <h2>@L["Organization name"]</h2>
+                <p>@L["Shown to everyone in the organization and in invitation emails."]</p>
+            </div>
+        </div>
+        <div class="panel-body">
+            @if (canManage)
+            {
+                <EditForm Model="Rename" method="post" OnValidSubmit="RenameAsync" FormName="rename-org" class="d-flex gap-2 flex-wrap align-items-start">
+                    <DataAnnotationsValidator />
+                    <div class="flex-grow-1" style="min-width: 240px">
+                        <InputText @bind-Value="Rename.Name" class="form-control" aria-label="@L["Organization name"]" />
+                        <ValidationMessage For="() => Rename.Name" />
+                    </div>
+                    <button type="submit" class="btn btn-primary">@L["Save"]</button>
+                </EditForm>
+            }
+            else
+            {
+                <div class="d-flex align-items-center gap-3"><OrgMark Name="@current.Name" /> <strong>@current.Name</strong></div>
+                <p class="small text-secondary mt-2 mb-0">@L["Only owners and admins can rename the organization."]</p>
+            }
+        </div>
+    </section>
+
+    @if (canManage)
+    {
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2>@L["Export data"]</h2>
+                    <p>@L["Download everything stored for {0} as a JSON file: members, projects, files list and activity.", current.Name]</p>
+                </div>
+                <a class="btn btn-outline-secondary" href="app/settings/export" data-enhance-nav="false"><Icon Name="export" Size="16" />@L["Download export"]</a>
+            </div>
+        </section>
+    }
+
+    @if (current.Role != OrgRole.Owner)
+    {
+        <section class="panel danger-zone">
+            <div class="panel-header">
+                <div>
+                    <h2>@L["Leave organization"]</h2>
+                    <p>@L["You'll lose access to {0} until someone invites you again.", current.Name]</p>
+                </div>
+                <form method="post" @onsubmit="LeaveAsync" @formname="leave-org"
+                      data-confirm="@L["Leave {0}?", current.Name]" data-confirm-text="@L["You'll lose access to {0} until someone invites you again.", current.Name]" data-confirm-ok="@L["Leave"]" data-confirm-kind="danger">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-outline-danger"><Icon Name="logout" Size="16" />@L["Leave"]</button>
+                </form>
+            </div>
+        </section>
+    }
+    else
+    {
+        <section class="panel danger-zone">
+            <div class="panel-header">
+                <div>
+                    <h2>@L["Delete organization"]</h2>
+                    <p>@L["Permanently deletes {0} and all its data for everyone. This can't be undone.", current.Name]</p>
+                </div>
+            </div>
+            <div class="panel-body">
+                <EditForm Model="Delete" method="post" OnValidSubmit="DeleteAsync" FormName="delete-org">
+                    <DataAnnotationsValidator />
+                    <label class="form-label" for="confirm-name">@L["Type {0} to confirm", current.Name]</label>
+                    <div class="d-flex gap-2 flex-wrap align-items-start">
+                        <div class="flex-grow-1" style="min-width: 240px">
+                            <InputText @bind-Value="Delete.ConfirmName" id="confirm-name" class="form-control" autocomplete="off" />
+                        </div>
+                        <button type="submit" class="btn btn-danger" data-confirm="@L["Delete {0} for good?", current.Name]" data-confirm-text="@L["Every project and member goes with it. This can't be undone."]" data-confirm-ok="@L["Delete organization"]" data-confirm-kind="danger">@L["Delete organization"]</button>
+                    </div>
+                </EditForm>
+            </div>
+        </section>
+    }
+}
+
+@code {
+    [SupplyParameterFromForm(FormName = "rename-org")]
+    private RenameInput Rename { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "delete-org")]
+    private DeleteInput Delete { get; set; } = default!;
+
+    private Membership? current;
+    private bool canManage;
+    [SupplyParameterFromQuery]
+    private int? Saved { get; set; }
+
+    private string? message;
+    private bool messageIsError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Delete ??= new();
+        if (Saved == 1)
+        {
+            message = L["Changes saved."];
+        }
+        current = await Tenant.GetCurrentAsync();
+        if (current is null)
+        {
+            Navigation.NavigateTo("onboarding");
+            return;
+        }
+
+        Rename ??= new() { Name = current.Name };
+        canManage = current.Role >= OrgRole.Admin;
+    }
+
+    private async Task RenameAsync()
+    {
+        if (current is null || !canManage)
+        {
+            return;
+        }
+
+        await Organizations.RenameAsync(current.OrganizationId, Rename.Name);
+        Navigation.NavigateTo("app/settings?saved=1", forceLoad: false);
+    }
+
+    private async Task LeaveAsync()
+    {
+        var userId = await Tenant.GetUserIdAsync();
+        if (current is null || userId is null)
+        {
+            return;
+        }
+
+        if (await Organizations.LeaveAsync(userId, current.OrganizationId))
+        {
+            Navigation.NavigateTo("app");
+        }
+        else
+        {
+            (message, messageIsError) = (L["You can't leave this organization."], true);
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (current is null || current.Role != OrgRole.Owner)
+        {
+            return;
+        }
+
+        if (!string.Equals(Delete.ConfirmName.Trim(), current.Name, StringComparison.Ordinal))
+        {
+            (message, messageIsError) = (L["The name you typed doesn't match. The organization was not deleted."], true);
+            return;
+        }
+
+        if (await Organizations.DeleteAsync(current.OrganizationId))
+        {
+            Navigation.NavigateTo("app");
+        }
+        else
+        {
+            (message, messageIsError) = (L["The organization couldn't be deleted."], true);
+        }
+    }
+
+    private sealed class RenameInput
+    {
+        [Required, StringLength(100, MinimumLength = 2)]
+        public string Name { get; set; } = "";
+    }
+
+    private sealed class DeleteInput
+    {
+        public string ConfirmName { get; set; } = "";
+    }
+}

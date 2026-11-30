@@ -1,0 +1,30 @@
+@* One audit event as a sentence in the reader's language. *@
+@Text
+
+@code {
+    [Parameter, EditorRequired] public AuditEvent Event { get; set; } = default!;
+
+    private string Text
+    {
+        get
+        {
+            var actor = Event.ActorEmail ?? L["System"];
+            var target = Event.Target ?? "";
+            return Event.Action switch
+            {
+                AuditActions.OrganizationCreated => L["{0} created the organization", actor],
+                AuditActions.OrganizationRenamed => L["{0} renamed the organization to {1}", actor, target],
+                AuditActions.OwnershipTransferred => L["{0} made {1} the owner", actor, target],
+                AuditActions.MemberInvited => L["{0} invited {1}", actor, target],
+                AuditActions.InvitationRevoked => L["{0} revoked the invitation for {1}", actor, target],
+                AuditActions.MemberJoined => L["{0} joined", target],
+                AuditActions.MemberRemoved => L["{0} removed {1}", actor, target],
+                AuditActions.MemberLeft => L["{0} left", target],
+                AuditActions.ProjectCreated => L["{0} created the project {1}", actor, target],
+                AuditActions.ProjectDeleted => L["{0} deleted the project {1}", actor, target],
+                AuditActions.DataExported => L["{0} exported the organization's data", actor],
+                _ => $"{actor}: {Event.Action} {target}",
+            };
+        }
+    }
+}

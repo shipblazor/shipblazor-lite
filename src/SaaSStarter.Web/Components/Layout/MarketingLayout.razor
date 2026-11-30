@@ -1,0 +1,60 @@
+@inherits LayoutComponentBase
+@using Microsoft.Extensions.Options
+@using SaaSStarter.Web.Features.Marketing
+@inject UserPreferences Prefs
+@inject IOptions<SiteOptions> Site
+
+@* Layout for public pages: home, blog, legal. The signed-in app uses MainLayout. *@
+
+<header class="marketing-header border-bottom bg-surface sticky-top">
+    <nav class="navbar navbar-expand-md container py-2">
+        <a class="navbar-brand fw-bold" href="">@Site.Value.Name</a>
+        <input type="checkbox" id="mk-nav-toggle" class="d-none" />
+        <label for="mk-nav-toggle" class="navbar-toggler border-0" aria-label="@L["Menu"]"><span class="navbar-toggler-icon"></span></label>
+        <div class="collapse navbar-collapse marketing-nav">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item"><a class="nav-link" href="#features">@L["Features"]</a></li>
+                <li class="nav-item"><a class="nav-link" href="blog">@L["Blog"]</a></li>
+            </ul>
+            <div class="d-flex align-items-center gap-1">
+                @if (Prefs.Cultures.Count > 1)
+                {
+                    <details class="dropdown">
+                        <summary class="icon-btn" title="@L["Language"]"><Icon Name="languages" /></summary>
+                        <div class="menu menu-end"><LanguageLinks /></div>
+                    </details>
+                }
+                <button type="button" class="icon-btn me-2" data-toggle-theme title="@L["Switch theme"]"><Icon Name="moon" Class="theme-icon-dark" /><Icon Name="sun" Class="theme-icon-light" /></button>
+                <AuthorizeView>
+                    <Authorized>
+                        <a class="btn btn-primary" href="app">@L["Dashboard"]</a>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="btn btn-link text-decoration-none" href="Account/Login">@L["Log in"]</a>
+                        <a class="btn btn-primary" href="Account/Register">@L["Get started"]</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+        </div>
+    </nav>
+</header>
+
+<main>
+    @Body
+</main>
+
+<footer class="marketing-footer border-top mt-5 py-5 section-alt">
+    <div class="container d-flex flex-wrap justify-content-between gap-3 small">
+        <div>
+            <div class="fw-bold mb-1">@Site.Value.Name</div>
+            <div class="text-secondary">© @DateTime.UtcNow.Year @Site.Value.CompanyName</div>
+        </div>
+        <nav class="d-flex flex-wrap gap-3">
+            <a href="blog" class="link-secondary">@L["Blog"]</a>
+            <a href="terms" class="link-secondary">@L["Terms"]</a>
+            <a href="privacy" class="link-secondary">@L["Privacy"]</a>
+            <a href="mailto:@Site.Value.SupportEmail" class="link-secondary">@L["Contact"]</a>
+        </nav>
+        <div class="w-100 pt-3 border-top small"><LanguageLinks Style="inline" /></div>
+    </div>
+</footer>

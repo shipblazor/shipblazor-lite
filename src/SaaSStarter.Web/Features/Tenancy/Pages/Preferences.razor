@@ -1,0 +1,37 @@
+@page "/app/preferences"
+@attribute [Authorize]
+@inject UserPreferences Prefs
+@inject NavigationManager Navigation
+
+<PageTitle>@L["Preferences"]</PageTitle>
+
+<PageHeader Title="Preferences">
+    <Description>@L["How the app looks for you. Saved on this device."]</Description>
+</PageHeader>
+
+<section class="panel">
+    <div class="panel-header"><h2>@L["Theme"]</h2></div>
+    <div class="panel-body">
+        <div class="choice-grid">
+            <button type="button" class="choice @(Prefs.Theme == "light" ? "is-active" : "")" data-set-theme="light"><Icon Name="sun" /><span>@L["Light"]</span></button>
+            <button type="button" class="choice @(Prefs.Theme == "dark" ? "is-active" : "")" data-set-theme="dark"><Icon Name="moon" /><span>@L["Dark"]</span></button>
+            <button type="button" class="choice @(Prefs.Theme == "system" ? "is-active" : "")" data-set-theme="system"><Icon Name="monitor" /><span>@L["Auto"]<span class="choice-sub">@L["Match your device"]</span></span></button>
+        </div>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header"><h2>@L["Language"]</h2></div>
+    <div class="panel-body">
+        <div class="choice-grid">
+            @foreach (var culture in Prefs.Cultures)
+            {
+                <a class="choice @(culture.Name == Prefs.Culture.Name ? "is-active" : "")" lang="@culture.Name" data-enhance-nav="false"
+                   href="@($"culture/{culture.Name}?returnUrl=/app/preferences")">
+                    <Icon Name="languages" />
+                    <span>@UserPreferences.DisplayName(culture)<span class="choice-sub">@culture.EnglishName</span></span>
+                </a>
+            }
+        </div>
+    </div>
+</section>

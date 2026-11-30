@@ -1,0 +1,28 @@
+﻿@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>@L["Something went wrong"]</PageTitle>
+
+<div class="focus-page">
+    <section class="panel focus-card text-center">
+        <span class="empty-icon"><Icon Name="warning" Size="22" /></span>
+        <h1>@L["Something went wrong"]</h1>
+        <p>@L["We couldn't complete your request. Please try again in a moment."]</p>
+        @if (ShowRequestId)
+        {
+            <p class="small text-secondary">@L["If it keeps happening, contact support and mention this reference:"] <code>@RequestId</code></p>
+        }
+        <a class="btn btn-primary mt-3" href="">@L["Home page"]</a>
+    </section>
+</div>
+
+@code{
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

@@ -1,0 +1,9 @@
+@* An organization's monogram tile: the first letter of its name. *@
+<span class="org-mark org-mark-@Size" aria-hidden="true">@(Name.Length > 0 ? char.ToUpperInvariant(Name.Trim()[0]) : '?')</span>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>sm (24px), md (32px) or lg (48px).</summary>
+    [Parameter] public string Size { get; set; } = "md";
+}

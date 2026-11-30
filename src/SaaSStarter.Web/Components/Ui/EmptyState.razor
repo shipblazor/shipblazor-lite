@@ -1,0 +1,14 @@
+<div class="empty-state">
+    <span class="empty-icon"><Icon Name="@Icon" Size="22" /></span>
+    <p class="empty-title">@L[Title]</p>
+    @if (ChildContent is not null)
+    {
+        <p class="empty-text">@ChildContent</p>
+    }
+</div>
+
+@code {
+    [Parameter] public string Icon { get; set; } = "inbox";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

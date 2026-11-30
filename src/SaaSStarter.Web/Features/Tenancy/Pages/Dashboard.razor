@@ -1,0 +1,171 @@
+@page "/app"
+@attribute [Authorize]
+@inject TenantContext Tenant
+@inject OrganizationService Organizations
+@inject InvitationService Invitations
+@inject NavigationManager Navigation
+@inject IDbContextFactory<SaaSStarter.Web.Data.ApplicationDbContext> DbFactory
+
+<PageTitle>@L["Overview"] · @current?.Name</PageTitle>
+
+@if (current is not null)
+{
+    <PageHeader Title="@current.Name">
+        <Leading><OrgMark Name="@current.Name" Size="lg" /></Leading>
+        <Description>@L["Your role in this workspace:"] <RolePill Role="current.Role" /></Description>
+        <Actions>
+            @if (current.Role >= OrgRole.Admin)
+            {
+                <a class="btn btn-outline-secondary" href="app/members"><Icon Name="members" Size="16" />@L["Invite teammates"]</a>
+            }
+            <a class="btn btn-primary" href="app/projects"><Icon Name="plus" Size="16" />@L["New project"]</a>
+        </Actions>
+    </PageHeader>
+
+    @if (showChecklist)
+    {
+        <section class="panel onboarding mb-4">
+            <div class="panel-header">
+                <div>
+                    <h2>@L["Get started"]</h2>
+                    <p>@L["{0} of {1} done", steps.Count(s => s.Done), steps.Count]</p>
+                </div>
+                <form action="app/onboarding/dismiss" method="post">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">@L["Hide"]</button>
+                </form>
+            </div>
+            <ul class="checklist">
+                @foreach (var step in steps)
+                {
+                    <li class="@(step.Done ? "done" : "")">
+                        <span class="check-dot"><Icon Name="check" Size="14" StrokeWidth="3" /></span>
+                        <span class="check-label">@L[step.Label]</span>
+                        @if (!step.Done)
+                        {
+                            <a class="btn btn-sm btn-primary" href="@step.Link">@L[step.Action]</a>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <section class="panel usage-panel">
+        <div class="stat-strip" style="--cols: 3">
+            <div class="stat-cell">
+                <div class="stat-label">@L["Projects"]</div>
+                <div class="stat-value">@projectCount</div>
+            </div>
+            <div class="stat-cell">
+                <div class="stat-label">@L["Members"]</div>
+                <div class="stat-value">@members.Count</div>
+            </div>
+            <div class="stat-cell">
+                <div class="stat-label">@L["Pending invitations"]</div>
+                <div class="stat-value">@pendingCount</div>
+            </div>
+        </div>
+    </section>
+
+    <div class="row g-4 mt-1">
+        <div class="col-lg-7">
+            <section class="panel h-100">
+                <div class="panel-header">
+                    <h2>@L["Recent projects"]</h2>
+                    <a href="app/projects" class="small">@L["View all"]</a>
+                </div>
+                @if (recentProjects.Count == 0)
+                {
+                    <EmptyState Icon="projects" Title="No projects yet">
+                        <a href="app/projects">@L["Add your first project"]</a>
+                    </EmptyState>
+                }
+                else
+                {
+                    <ul class="rows">
+                        @foreach (var project in recentProjects)
+                        {
+                            <li class="row-item">
+                                <span class="tile" style="--tile-hue: @UiText.Hue(project.Name)"><Icon Name="projects" Size="18" /></span>
+                                <div class="row-main">
+                                    <span class="row-title">@project.Name</span>
+                                    <span class="row-sub">@L["Added {0}", UiText.Ago(project.CreatedUtc, L)]</span>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+        <div class="col-lg-5">
+            <section class="panel h-100">
+                <div class="panel-header">
+                    <h2>@L["Team"]</h2>
+                    <a href="app/members" class="small">@L["Manage"]</a>
+                </div>
+                <ul class="rows">
+                    @foreach (var member in members.Take(6))
+                    {
+                        <li class="row-item">
+                            <Avatar Email="@member.Email" Name="@member.DisplayName" />
+                            <div class="row-main">
+                                <span class="row-title">@(member.DisplayName ?? member.Email)</span>
+                                <span class="row-sub">@L["Joined {0}", UiText.Ago(member.JoinedUtc, L)]</span>
+                            </div>
+                            <RolePill Role="member.Role" />
+                        </li>
+                    }
+                </ul>
+                @if (members.Count > 6)
+                {
+                    <div class="panel-footer small"><a href="app/members">@L["And {0} more", members.Count - 6]</a></div>
+                }
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    private Membership? current;
+    private int projectCount;
+    private int pendingCount;
+    private IReadOnlyList<MemberInfo> members = [];
+    private List<SaaSStarter.Web.Features.Projects.Project> recentProjects = [];
+    private bool showChecklist;
+    private List<(string Label, string Action, string Link, bool Done)> steps = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        current = await Tenant.GetCurrentAsync();
+        if (current is null)
+        {
+            Navigation.NavigateTo("onboarding");
+            return;
+        }
+
+        await using (var db = await Tenant.CreateDbContextAsync())
+        {
+            projectCount = await db.Projects.CountAsync(); // automatically scoped to this organization
+            recentProjects = await db.Projects.OrderByDescending(p => p.CreatedUtc).Take(5).ToListAsync();
+        }
+
+        members = await Organizations.GetMembersAsync(current.OrganizationId);
+        pendingCount = current.Role >= OrgRole.Admin ? (await Invitations.GetPendingAsync(current.OrganizationId)).Count : 0;
+
+        // Getting-started checklist for owners and admins, until it's done or hidden.
+        if (current.Role >= OrgRole.Admin)
+        {
+            var userId = await Tenant.GetUserIdAsync();
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var dismissed = await db.Users.Where(u => u.Id == userId).Select(u => u.OnboardingDismissed).FirstOrDefaultAsync();
+            steps =
+            [
+                ("Create your organization", "", "", true),
+                ("Add your first project", "Add project", "app/projects", projectCount > 0),
+                ("Invite a teammate", "Invite", "app/members", members.Count + pendingCount > 1),
+            ];
+            showChecklist = !dismissed && steps.Any(s => !s.Done);
+        }
+    }
+}

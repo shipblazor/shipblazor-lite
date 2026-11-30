@@ -1,0 +1,152 @@
+@implements IDisposable
+@using Microsoft.Extensions.Options
+@using SaaSStarter.Web.Features.Email
+@inject UserPreferences Prefs
+@inject NavigationManager NavigationManager
+@inject TenantContext Tenant
+@inject IOptions<SiteOptions> Site
+@inject IServiceProvider Services
+@inject NotificationService Notifications
+
+<div class="sidebar-top">
+    @if (current is not null)
+    {
+        <details class="dropdown org-switch">
+            <summary class="org-switch-button" title="@L["Switch organization"]">
+                <OrgMark Name="@current.Name" />
+                <span class="org-switch-text">
+                    <span class="org-switch-name">@current.Name</span>
+                    <span class="org-switch-role">@L[current.Role.ToString()]</span>
+                </span>
+                <Icon Name="switch" Size="16" Class="org-switch-chevron" />
+            </summary>
+            <div class="menu">
+                <div class="menu-label">@L["Your organizations"]</div>
+                <form action="app/switch-org" method="post">
+                    <AntiforgeryToken />
+                    @foreach (var org in memberships)
+                    {
+                        <button type="submit" name="organizationId" value="@org.OrganizationId" class="menu-item org-option">
+                            <OrgMark Name="@org.Name" Size="sm" />
+                            <span class="org-option-name">@org.Name</span>
+                            @if (org.OrganizationId == current.OrganizationId)
+                            {
+                                <Icon Name="check" Size="16" Class="menu-check" />
+                            }
+                        </button>
+                    }
+                </form>
+                <div class="menu-divider"></div>
+                <a class="menu-item" href="onboarding?new=true"><Icon Name="plus" Size="16" />@L["Create organization"]</a>
+            </div>
+        </details>
+    }
+    else
+    {
+        <a class="brand" href=""><span class="brand-mark">@Site.Value.Name[..1]</span>@Site.Value.Name</a>
+    }
+</div>
+
+<nav class="side-nav" aria-label="@L["Main"]">
+    @if (current is not null)
+    {
+        <NavLink class="side-link" href="app" Match="NavLinkMatch.All"><Icon Name="dashboard" /><span class="side-label">@L["Overview"]</span></NavLink>
+        <NavLink class="side-link" href="app/projects"><Icon Name="projects" /><span class="side-label">@L["Projects"]</span></NavLink>
+        <NavLink class="side-link" href="app/members"><Icon Name="members" /><span class="side-label">@L["Members"]</span></NavLink>
+        @if (current.Role >= OrgRole.Admin)
+        {
+            <NavLink class="side-link" href="app/activity"><Icon Name="activity" /><span class="side-label">@L["Activity"]</span></NavLink>
+        }
+        <NavLink class="side-link" href="app/settings"><Icon Name="settings" /><span class="side-label">@L["Settings"]</span></NavLink>
+    }
+
+    @if (hasDevOutbox)
+    {
+        <div class="side-section"><span class="side-label">@L["Development"]</span></div>
+        <NavLink class="side-link" href="dev/emails"><Icon Name="mail" /><span class="side-label">@L["Email outbox"]</span></NavLink>
+    }
+</nav>
+
+<div class="sidebar-bottom">
+    <button type="button" class="side-link sidebar-toggle" data-toggle-sidebar aria-controls="app-sidebar"
+            title="@L["Collapse or expand the menu (Ctrl+B)"]">
+        <Icon Name="panel-collapse" Class="when-expanded" /><Icon Name="panel-expand" Class="when-collapsed" />
+        <span class="side-label">@L["Collapse menu"]</span>
+    </button>
+    <AuthorizeView>
+        <Authorized>
+            <NavLink class="side-link notif-link" href="app/notifications">
+                <Icon Name="bell" /><span class="side-label">@L["Notifications"]</span>
+                @if (unread > 0)
+                {
+                    <span class="count-badge" aria-label="@L["{0} unread", unread]">@(unread > 99 ? "99+" : unread)</span>
+                }
+            </NavLink>
+            <details class="dropdown dropdown-up user-menu">
+                <summary class="user-button" title="@L["Account"]">
+                    <Avatar Email="@(context.User.Identity?.Name ?? "")" Size="sm" />
+                    <span class="user-email">@context.User.Identity?.Name</span>
+                    <Icon Name="switch" Size="16" Class="org-switch-chevron" />
+                </summary>
+                <div class="menu">
+                    <div class="menu-section"><ThemeSwitch /></div>
+                    @if (Prefs.Cultures.Count > 1)
+                    {
+                        <div class="menu-section"><LanguageLinks /></div>
+                    }
+                    <div class="menu-divider"></div>
+                    <a class="menu-item" href="Account/Manage"><Icon Name="settings" Size="16" />@L["Account settings"]</a>
+                    <a class="menu-item" href="app/preferences"><Icon Name="preferences" Size="16" />@L["Preferences"]</a>
+                    <a class="menu-item" href="mailto:@Site.Value.SupportEmail"><Icon Name="help" Size="16" />@L["Get help"]</a>
+                    <div class="menu-divider"></div>
+                    <form action="Account/Logout" method="post">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="ReturnUrl" value="@currentUrl" />
+                        <button type="submit" class="menu-item"><Icon Name="logout" Size="16" />@L["Log out"]</button>
+                    </form>
+                </div>
+            </details>
+        </Authorized>
+        <NotAuthorized>
+            <div class="mb-3"><ThemeSwitch /></div>
+            <a class="btn btn-primary w-100 mb-2" href="Account/Register">@L["Create account"]</a>
+            <a class="btn btn-outline-secondary w-100" href="Account/Login">@L["Log in"]</a>
+        </NotAuthorized>
+    </AuthorizeView>
+</div>
+
+@code {
+    private string? currentUrl;
+    private Membership? current;
+    private IReadOnlyList<Membership> memberships = [];
+    private bool hasDevOutbox;
+    private int unread;
+
+    protected override async Task OnInitializedAsync()
+    {
+        current = await Tenant.GetCurrentAsync();
+        if (current is not null)
+        {
+            memberships = await Tenant.GetMembershipsAsync();
+        }
+
+        hasDevOutbox = Services.GetService<DevOutbox>() is not null;
+        if (await Tenant.GetUserIdAsync() is { } userId)
+        {
+            unread = await Notifications.CountUnreadAsync(userId);
+        }
+        currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(e.Location);
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}

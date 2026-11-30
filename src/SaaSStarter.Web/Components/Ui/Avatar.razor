@@ -1,0 +1,13 @@
+@* A person's initials in a soft color picked from their email, so each teammate is recognizable at a glance. *@
+<span class="avatar avatar-@Size" style="--avatar-hue: @Hue" title="@(Name ?? Email)" aria-hidden="true">@Initials</span>
+
+@code {
+    [Parameter, EditorRequired] public string Email { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+
+    /// <summary>sm (24px), md (32px) or lg (40px).</summary>
+    [Parameter] public string Size { get; set; } = "md";
+
+    private string Initials => UiText.Initials(Name ?? Email.Split('@')[0]);
+    private int Hue => UiText.Hue(Email);
+}

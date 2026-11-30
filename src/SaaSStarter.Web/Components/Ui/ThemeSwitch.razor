@@ -1,0 +1,7 @@
+@inject UserPreferences Prefs
+
+<div class="segmented" role="group" aria-label="@L["Theme"]">
+    <button type="button" data-set-theme="light" class="@(Prefs.Theme == "light" ? "is-active" : "")"><Icon Name="sun" Size="15" />@L["Light"]</button>
+    <button type="button" data-set-theme="dark" class="@(Prefs.Theme == "dark" ? "is-active" : "")"><Icon Name="moon" Size="15" />@L["Dark"]</button>
+    <button type="button" data-set-theme="system" class="@(Prefs.Theme == "system" ? "is-active" : "")"><Icon Name="monitor" Size="15" />@L["Auto"]</button>
+</div>

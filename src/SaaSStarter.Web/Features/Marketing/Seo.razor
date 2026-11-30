@@ -1,0 +1,55 @@
+@using Microsoft.Extensions.Options
+@inject IOptions<SiteOptions> Site
+@inject NavigationManager Navigation
+
+@* Page title + meta description + canonical + Open Graph + Twitter card. Use once per public page. *@
+
+<PageTitle>@FullTitle</PageTitle>
+<HeadContent>
+    <meta name="description" content="@MetaDescription" />
+    <link rel="canonical" href="@CanonicalUrl" />
+    <meta property="og:site_name" content="@Site.Value.Name" />
+    <meta property="og:title" content="@FullTitle" />
+    <meta property="og:description" content="@MetaDescription" />
+    <meta property="og:type" content="@Type" />
+    <meta property="og:url" content="@CanonicalUrl" />
+    <meta property="og:image" content="@ImageUrl" />
+    <meta name="twitter:card" content="summary_large_image" />
+    @if (!string.IsNullOrWhiteSpace(Site.Value.TwitterHandle))
+    {
+        <meta name="twitter:site" content="@Site.Value.TwitterHandle" />
+    }
+    @if (NoIndex)
+    {
+        <meta name="robots" content="noindex" />
+    }
+    @if (JsonLd is not null)
+    {
+        <script type="application/ld+json">@((MarkupString)JsonLd)</script>
+    }
+</HeadContent>
+
+@code {
+    /// <summary>Page title without the site name. Null = the site name and tagline.</summary>
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string? Image { get; set; }
+    [Parameter] public string Type { get; set; } = "website";
+    [Parameter] public bool NoIndex { get; set; }
+
+    /// <summary>Optional structured data (schema.org JSON) for rich search results.</summary>
+    [Parameter] public string? JsonLd { get; set; }
+
+    private string FullTitle => Title is null ? $"{Site.Value.Name} – {Site.Value.Tagline}" : $"{Title} – {Site.Value.Name}";
+    private string MetaDescription => Description ?? Site.Value.Description;
+    private string BaseUrl => string.IsNullOrWhiteSpace(Site.Value.BaseUrl) ? Navigation.BaseUri.TrimEnd('/') : Site.Value.BaseUrl.TrimEnd('/');
+    private string CanonicalUrl => $"{BaseUrl}/{Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0]}";
+    private string ImageUrl
+    {
+        get
+        {
+            var image = Image ?? Site.Value.SocialImage;
+            return image.StartsWith("http") ? image : $"{BaseUrl}/{image.TrimStart('/')}";
+        }
+    }
+}

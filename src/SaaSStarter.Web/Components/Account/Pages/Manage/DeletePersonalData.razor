@@ -1,0 +1,141 @@
+﻿@page "/Account/Manage/DeletePersonalData"
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@using SaaSStarter.Web.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IdentityRedirectManager RedirectManager
+@inject ILogger<DeletePersonalData> Logger
+@inject SaaSStarter.Web.Features.Tenancy.OrganizationService Organizations
+
+<PageTitle>@L["Delete account"]</PageTitle>
+
+<StatusMessage Message="@message" />
+
+<h3>@L["Delete account"]</h3>
+
+<div class="alert alert-warning" role="alert">
+    <p>
+        <strong>@L["This permanently deletes your account. It can't be undone."]</strong>
+    </p>
+</div>
+@if (blocking.Count > 0)
+{
+    <div class="alert alert-danger" role="alert">
+        <p class="mb-2">@L["You own organizations that other people use. Make someone else the owner on the Members page, or delete the organization, first:"]</p>
+        <ul class="mb-0">
+            @foreach (var org in blocking)
+            {
+                <li>@org</li>
+            }
+        </ul>
+    </div>
+}
+else if (alsoDeleted.Count > 0)
+{
+    <div class="alert alert-info" role="alert">
+        @L["These organizations have no other members and will be deleted with your account:"] <strong>@string.Join(", ", alsoDeleted.Select(o => o.Name))</strong>
+    </div>
+}
+
+<div>
+    <EditForm Model="Input" FormName="delete-user" OnValidSubmit="OnValidSubmitAsync" method="post">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" role="alert" />
+        @if (requirePassword)
+        {
+            <div class="form-floating mb-3">
+                <InputText type="password" @bind-Value="Input.Password" id="Input.Password" class="form-control" autocomplete="current-password" aria-required="true" placeholder="Please enter your password." />
+                <label for="Input.Password" class="form-label">Password</label>
+                <ValidationMessage For="() => Input.Password" class="text-danger" />
+            </div>
+        }
+        <button class="w-100 btn btn-lg btn-danger" type="submit" disabled="@(blocking.Count > 0)">@L["Delete my account"]</button>
+    </EditForm>
+</div>
+
+@code {
+    private string? message;
+    private ApplicationUser? user;
+    private bool requirePassword;
+    private List<string> blocking = [];
+    private List<(Guid Id, string Name)> alsoDeleted = [];
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+
+        user = await UserManager.GetUserAsync(HttpContext.User);
+        if (user is null)
+        {
+            RedirectManager.RedirectToInvalidUser(UserManager, HttpContext);
+            return;
+        }
+        requirePassword = await UserManager.HasPasswordAsync(user);
+
+        // Shared organizations need a new owner first; solo ones go with the account.
+        foreach (var org in await Organizations.GetOwnedAsync(user.Id))
+        {
+            if (org.OtherMembers > 0)
+            {
+                blocking.Add(org.Name);
+            }
+            else
+            {
+                alsoDeleted.Add((org.Id, org.Name));
+            }
+        }
+    }
+
+    private async Task OnValidSubmitAsync()
+    {
+        if (user is null)
+        {
+            RedirectManager.RedirectToInvalidUser(UserManager, HttpContext);
+            return;
+        }
+
+        if (requirePassword && !await UserManager.CheckPasswordAsync(user, Input.Password))
+        {
+            message = "Error: Incorrect password.";
+            return;
+        }
+
+        if (blocking.Count > 0)
+        {
+            return;
+        }
+
+        foreach (var org in alsoDeleted)
+        {
+            await Organizations.DeleteAsync(org.Id);
+        }
+
+        var result = await UserManager.DeleteAsync(user);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException("Unexpected error occurred deleting user.");
+        }
+
+        await SignInManager.SignOutAsync();
+
+        var userId = await UserManager.GetUserIdAsync(user);
+        Logger.LogInformation("User with ID '{UserId}' deleted themselves.", userId);
+
+        RedirectManager.RedirectToCurrentPage();
+    }
+
+    private sealed class InputModel
+    {
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = "";
+    }
+}

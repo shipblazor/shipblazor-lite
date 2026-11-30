@@ -1,0 +1,45 @@
+@page "/dev/emails"
+@using SaaSStarter.Web.Features.Email
+@inject IServiceProvider Services
+
+@* Development-only inbox. Only exists when no SMTP server is configured in Development. *@
+
+<PageTitle>Development outbox</PageTitle>
+
+@if (outbox is null)
+{
+    <PageHeader Title="Email outbox"><Description>Not available: the outbox only exists in Development when no SMTP server is configured.</Description></PageHeader>
+}
+else
+{
+    <PageHeader Title="Email outbox">
+        <Description>Emails the app sent while running in development, newest first. Set <code>Email:Smtp</code> to send real email.</Description>
+    </PageHeader>
+
+    @if (outbox.Messages.Count == 0)
+    {
+        <section class="panel"><EmptyState Icon="mail" Title="No emails yet">Register an account or send an invitation, and the email appears here.</EmptyState></section>
+    }
+
+    @foreach (var (sentUtc, message) in outbox.Messages)
+    {
+        <section class="panel mb-3 dev-email">
+            <div class="panel-header">
+                <div class="row-main">
+                    <span class="row-title dev-email-subject">@message.Subject</span>
+                    <span class="row-sub">To <span class="dev-email-to">@message.To</span></span>
+                </div>
+                <span class="row-meta">@sentUtc.ToString("HH:mm:ss") UTC</span>
+            </div>
+            <iframe class="card-body p-0 border-0" style="width:100%;height:420px"
+                    sandbox="allow-popups allow-top-navigation-by-user-activation"
+                    srcdoc="@message.HtmlBody" title="@message.Subject"></iframe>
+        </section>
+    }
+}
+
+@code {
+    private DevOutbox? outbox;
+
+    protected override void OnInitialized() => outbox = Services.GetService<DevOutbox>();
+}

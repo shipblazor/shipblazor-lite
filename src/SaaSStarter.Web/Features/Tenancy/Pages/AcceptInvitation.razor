@@ -1,0 +1,96 @@
+@page "/invite/{Token}"
+@inject InvitationService Invitations
+@inject TenantContext Tenant
+@inject NavigationManager Navigation
+
+<PageTitle>@L["Invitation"]</PageTitle>
+
+<div class="focus-page">
+    <section class="panel focus-card">
+        @if (invitation is null)
+        {
+            <span class="empty-icon"><Icon Name="mail" Size="22" /></span>
+            <h1>@L["Invitation not found"]</h1>
+            <p>@L["This link is invalid or the invitation was revoked. Ask your teammate to send a new one."]</p>
+        }
+        else if (invitation.IsAccepted)
+        {
+            <OrgMark Name="@invitation.OrganizationName" Size="lg" />
+            <h1>@L["Already accepted"]</h1>
+            <p>@L["This invitation to {0} has already been used.", invitation.OrganizationName]</p>
+            <a class="btn btn-primary w-100 mt-2" href="app">@L["Go to your dashboard"]</a>
+        }
+        else if (invitation.IsExpired)
+        {
+            <OrgMark Name="@invitation.OrganizationName" Size="lg" />
+            <h1>@L["Invitation expired"]</h1>
+            <p>@L["Ask your teammate at {0} to send a new invitation.", invitation.OrganizationName]</p>
+        }
+        else
+        {
+            <OrgMark Name="@invitation.OrganizationName" Size="lg" />
+            <h1>@L["Join {0}", invitation.OrganizationName]</h1>
+            <p>@L["You've been invited as"] <RolePill Role="invitation.Role" /> @L["(sent to {0})", invitation.Email]</p>
+
+            @if (error is not null)
+            {
+                <div class="alert alert-danger mt-3" role="alert">@error</div>
+            }
+
+            @if (userId is null)
+            {
+                <p class="mt-3">@L["Create an account or log in with {0} to accept.", invitation.Email]</p>
+                <a class="btn btn-primary w-100 mb-2" href="@AccountLink("Account/Register")">@L["Create account"]</a>
+                <a class="btn btn-outline-secondary w-100" href="@AccountLink("Account/Login")">@L["Log in"]</a>
+            }
+            else
+            {
+                <form method="post" @onsubmit="AcceptAsync" @formname="accept-invite" class="mt-4">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-primary btn-lg w-100">@L["Accept and join"]</button>
+                </form>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter]
+    public string Token { get; set; } = "";
+
+    private InvitationView? invitation;
+    private string? userId;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        invitation = await Invitations.GetAsync(Token);
+        userId = await Tenant.GetUserIdAsync();
+    }
+
+    private string AccountLink(string page) =>
+        Navigation.GetUriWithQueryParameters(page, new Dictionary<string, object?> { ["ReturnUrl"] = $"invite/{Token}" });
+
+    private async Task AcceptAsync()
+    {
+        if (userId is null)
+        {
+            return;
+        }
+
+        var result = await Invitations.AcceptAsync(Token, userId);
+        if (result is AcceptResult.Accepted)
+        {
+            Navigation.NavigateTo("app");
+            return;
+        }
+
+        error = result switch
+        {
+            AcceptResult.EmailMismatch => L["This invitation was sent to {0}. Sign in with that email address to accept it.", invitation?.Email ?? ""],
+            AcceptResult.Expired => L["This invitation has expired."],
+            AcceptResult.AlreadyAccepted => L["This invitation has already been used."],
+            _ => L["This invitation is no longer valid."],
+        };
+    }
+}

@@ -1,0 +1,14 @@
+@* A notification as a sentence in the reader's language. *@
+@Text
+
+@code {
+    [Parameter, EditorRequired] public Notification Item { get; set; } = default!;
+
+    private string Text => Item.Kind switch
+    {
+        NotificationKinds.MemberJoined => L["{0} joined {1}", Item.Arg1 ?? "", Item.Arg2 ?? ""],
+        NotificationKinds.MemberLeft => L["{0} left {1}", Item.Arg1 ?? "", Item.Arg2 ?? ""],
+        NotificationKinds.OwnershipReceived => L["You're now the owner of {0}", Item.Arg2 ?? ""],
+        _ => Item.Kind,
+    };
+}

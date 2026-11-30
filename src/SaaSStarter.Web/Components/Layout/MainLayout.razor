@@ -1,0 +1,29 @@
+@inherits LayoutComponentBase
+@using Microsoft.Extensions.Options
+@inject IOptions<SiteOptions> Site
+
+<div class="app-shell">
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="@L["Show navigation"]" />
+
+    <header class="mobile-bar">
+        <label for="nav-toggle" class="icon-btn" title="@L["Menu"]"><Icon Name="menu" /></label>
+        <a class="brand" href=""><span class="brand-mark">@Site.Value.Name[..1]</span>@Site.Value.Name</a>
+    </header>
+
+    <aside class="app-sidebar" id="app-sidebar">
+        <NavMenu />
+    </aside>
+    <label for="nav-toggle" class="nav-backdrop" aria-hidden="true"></label>
+
+    <main class="app-main">
+        <div class="app-content">
+            @Body
+        </div>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    @L["Something went wrong on this page."]
+    <a href="." class="reload">@L["Reload"]</a>
+    <span class="dismiss" title="@L["Dismiss"]">×</span>
+</div>

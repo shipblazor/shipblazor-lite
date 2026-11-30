@@ -1,0 +1,30 @@
+@page "/blog"
+@layout MarketingLayout
+@inject BlogService Blog
+
+<Seo Title="@L["Blog"]" Description="@L["Product news, guides and lessons learned."]" />
+
+<section class="py-5">
+    <div class="container" style="max-width:760px">
+        <h1 class="fw-bold mb-4">@L["Blog"]</h1>
+        @if (posts.Count == 0)
+        {
+            <p class="text-secondary">@L["No posts yet."]</p>
+        }
+        @foreach (var post in posts)
+        {
+            <article class="mb-5 blog-summary">
+                <div class="small text-secondary mb-1">@post.Date.ToString("d MMMM yyyy") · @L["{0} min read", post.ReadingMinutes]</div>
+                <h2 class="h3"><a href="blog/@post.Slug" class="text-reset text-decoration-none">@post.Title</a></h2>
+                <p class="text-secondary">@post.Description</p>
+                <a href="blog/@post.Slug">@L["Read more"]</a>
+            </article>
+        }
+    </div>
+</section>
+
+@code {
+    private IReadOnlyList<BlogPost> posts = [];
+
+    protected override void OnInitialized() => posts = Blog.GetPosts();
+}

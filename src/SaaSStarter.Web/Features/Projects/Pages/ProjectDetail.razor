@@ -1,0 +1,86 @@
+@page "/app/projects/{Id:guid}"
+@attribute [Authorize]
+@using System.ComponentModel.DataAnnotations
+@inject TenantContext Tenant
+@inject NavigationManager Navigation
+
+@* A project's own page: notes anyone in the organization can edit. *@
+
+<PageTitle>@(project?.Name ?? L["Project"])</PageTitle>
+
+@if (project is null)
+{
+    <section class="panel"><EmptyState Icon="projects" Title="Project not found"><a href="app/projects">@L["Back to projects"]</a></EmptyState></section>
+}
+else
+{
+    <PageHeader Title="@project.Name">
+        <Leading><span class="tile tile-lg" style="--tile-hue: @UiText.Hue(project.Name)"><Icon Name="projects" Size="22" /></span></Leading>
+        <Description>@L["Added {0}", UiText.Ago(project.CreatedUtc, L)] · <a href="app/projects">@L["All projects"]</a></Description>
+    </PageHeader>
+
+    @switch (message)
+    {
+        case "saved": <div data-toast class="alert alert-success" role="alert">@L["Notes saved."]</div> break;
+    }
+
+    <div class="detail-single">
+        <section class="panel">
+            <div class="panel-header"><h2>@L["Notes"]</h2></div>
+            <EditForm Model="Input" method="post" OnValidSubmit="SaveAsync" FormName="project-notes" class="panel-body">
+                <DataAnnotationsValidator />
+                <InputTextArea @bind-Value="Input.Notes" class="form-control notes-input" dir="auto" rows="10" aria-label="@L["Notes"]"
+                               placeholder="@L["Goals, decisions, open questions, to-dos..."]" />
+                <ValidationMessage For="() => Input.Notes" />
+                <div class="mt-3"><button type="submit" class="btn btn-outline-secondary"><Icon Name="check" Size="16" />@L["Save notes"]</button></div>
+            </EditForm>
+        </section>
+
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "project-notes")]
+    private NotesInput Input { get; set; } = default!;
+
+    private Project? project;
+    private Membership? current;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        current = await Tenant.GetCurrentAsync();
+        if (current is null)
+        {
+            Navigation.NavigateTo("onboarding");
+            return;
+        }
+        await LoadAsync();
+        Input ??= new() { Notes = project?.Notes };
+    }
+
+    private async Task LoadAsync()
+    {
+        await using var db = await Tenant.CreateDbContextAsync();
+        project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == Id);
+    }
+
+    private async Task SaveAsync()
+    {
+        await using (var db = await Tenant.CreateDbContextAsync())
+        {
+            var notes = string.IsNullOrWhiteSpace(Input.Notes) ? null : Input.Notes.Trim();
+            await db.Projects.Where(p => p.Id == Id).ExecuteUpdateAsync(set => set.SetProperty(p => p.Notes, notes));
+        }
+        message = "saved";
+        await LoadAsync();
+    }
+
+    private sealed class NotesInput
+    {
+        [StringLength(8000)]
+        public string? Notes { get; set; }
+    }
+}

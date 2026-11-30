@@ -1,0 +1,65 @@
+@page "/blog/{Slug}"
+@layout MarketingLayout
+@using Microsoft.Extensions.Options
+@inject BlogService Blog
+@inject IOptions<SiteOptions> Site
+
+@if (post is null)
+{
+    <Seo Title="@L["Post not found"]" NoIndex="true" />
+    <section class="py-5 container">
+        <h1>@L["Post not found"]</h1>
+        <p><a href="blog">@L["Back to the blog"]</a></p>
+    </section>
+}
+else
+{
+    <Seo Title="@post.Title" Description="@post.Description" Type="article" JsonLd="@jsonLd" />
+    <article class="py-5">
+        <div class="container blog-post" style="max-width:720px">
+            <a href="blog" class="small">@L["All posts"]</a>
+            <h1 class="fw-bold mt-3">@post.Title</h1>
+            <div class="text-secondary small mb-4">
+                @post.Date.ToString("d MMMM yyyy")
+                @if (post.Author is not null)
+                {
+                    <span> · @post.Author</span>
+                }
+                <span> · @L["{0} min read", post.ReadingMinutes]</span>
+            </div>
+            <div class="blog-content">@((MarkupString)post.Html)</div>
+        </div>
+    </article>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private BlogPost? post;
+    private string? jsonLd;
+
+    protected override void OnInitialized()
+    {
+        post = Blog.GetPost(Slug);
+        if (post is null)
+        {
+            if (HttpContext is not null)
+            {
+                HttpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+            }
+            return;
+        }
+
+        jsonLd = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "BlogPosting",
+            ["headline"] = post.Title,
+            ["description"] = post.Description,
+            ["datePublished"] = post.Date.ToString("yyyy-MM-dd"),
+            ["author"] = new Dictionary<string, string> { ["@type"] = "Person", ["name"] = post.Author ?? Site.Value.CompanyName },
+        });
+    }
+}

@@ -1,0 +1,20 @@
+@inject UserPreferences Prefs
+@inject NavigationManager Navigation
+
+@* Links to switch language. Style = "list" (two columns, for menus) or "inline" (footers). *@
+@if (Prefs.Cultures.Count > 1)
+{
+<div class="@(Style == "inline" ? "footer-langs" : "lang-list")">
+    @foreach (var culture in Prefs.Cultures)
+    {
+        var active = culture.Name == Prefs.Culture.Name;
+        <a href="@($"culture/{culture.Name}?returnUrl={Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri))}")"
+           class="@(active ? "is-active" : "") @(Style == "inline" ? "link-secondary" : "")"
+           lang="@culture.Name" hreflang="@culture.Name" data-enhance-nav="false">@UserPreferences.DisplayName(culture)</a>
+    }
+</div>
+}
+
+@code {
+    [Parameter] public string Style { get; set; } = "list";
+}

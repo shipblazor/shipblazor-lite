@@ -1,0 +1,17 @@
+@inherits LayoutComponentBase
+@layout SaaSStarter.Web.Components.Layout.MainLayout
+
+<PageHeader Title="Account settings">
+    <Description>@L["Your sign-in details, security and personal data."]</Description>
+</PageHeader>
+
+<div class="row g-4">
+    <div class="col-lg-3">
+        <ManageNavMenu />
+    </div>
+    <div class="col-lg-9">
+        <section class="panel panel-body manage-body">
+            @Body
+        </section>
+    </div>
+</div>

@@ -1,0 +1,121 @@
+@page "/"
+@layout MarketingLayout
+@using Microsoft.Extensions.Options
+@using SaaSStarter.Web.Features.Marketing
+@inject IOptions<SiteOptions> Site
+@inject BlogService Blog
+
+@* Landing page. Replace the copy with your product's story; the structure is what converts. *@
+
+<Seo JsonLd="@jsonLd" />
+
+<section class="hero py-5">
+    <div class="container py-lg-5 text-center">
+        <span class="pill pill-brand mb-3">@L["Built with .NET 10 and Blazor"]</span>
+        <h1 class="display-4 fw-bold mb-3">@L[Site.Value.Tagline]</h1>
+        <p class="lead text-secondary mx-auto mb-4" style="max-width:640px">@L[Site.Value.Description]</p>
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+            <a class="btn btn-primary btn-lg px-4" href="Account/Register">@L["Start for free"]</a>
+            <a class="btn btn-outline-secondary btn-lg px-4" href="#features">@L["See features"]</a>
+        </div>
+    </div>
+</section>
+
+<section id="features" class="py-5 section-alt">
+    <div class="container">
+        <h2 class="text-center fw-bold mb-2">@L["Everything your customers expect on day one"]</h2>
+        <p class="text-center text-secondary mb-5">@L["Spend your time on the features only you can build."]</p>
+        <div class="row g-4">
+            @foreach (var (icon, title, text) in features)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <div class="feature-card h-100 p-4 bg-surface rounded-3 border">
+                        <div class="feature-icon mb-3" aria-hidden="true">@icon</div>
+                        <h3 class="h5">@L[title]</h3>
+                        <p class="text-secondary mb-0">@L[text]</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="py-5 section-alt">
+    <div class="container" style="max-width:760px">
+        <h2 class="text-center fw-bold mb-4">@L["Frequently asked questions"]</h2>
+        @foreach (var (question, answer) in faqs)
+        {
+            <details class="faq bg-surface border rounded-3 p-3 mb-2">
+                <summary class="fw-semibold">@L[question]</summary>
+                <p class="text-secondary mt-2 mb-0">@L[answer]</p>
+            </details>
+        }
+    </div>
+</section>
+
+@if (latestPosts.Count > 0)
+{
+    <section class="py-5">
+        <div class="container">
+            <h2 class="fw-bold mb-4">@L["From the blog"]</h2>
+            <div class="row g-4">
+                @foreach (var post in latestPosts)
+                {
+                    <div class="col-md-4">
+                        <a class="card h-100 text-decoration-none text-reset" href="blog/@post.Slug">
+                            <div class="card-body">
+                                <div class="small text-secondary mb-1">@post.Date.ToString("d MMMM yyyy")</div>
+                                <h3 class="h5">@post.Title</h3>
+                                <p class="text-secondary mb-0">@post.Description</p>
+                            </div>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<section class="py-5 cta text-center text-white">
+    <div class="container">
+        <h2 class="fw-bold mb-3">@L["Ready to get started?"]</h2>
+        <p class="mb-4 opacity-75">@L["Create your workspace in under a minute."]</p>
+        <a class="btn btn-light btn-lg px-4" href="Account/Register">@L["Create your free account"]</a>
+    </div>
+</section>
+
+@code {
+    private readonly (string Icon, string Title, string Text)[] features =
+    [
+        ("👥", "Teams and organizations", "Every customer gets a private workspace. Invite teammates by email and give them roles."),
+        ("🔒", "Data isolation built in", "Each organization only ever sees its own data, enforced automatically on every query."),
+        ("🌓", "Light and dark themes", "A clean, responsive interface that follows the device setting, with a menu that folds away."),
+        ("✉️", "Email that just works", "Sign-up confirmation, password resets and invitations through any SMTP provider."),
+        ("🔑", "Secure sign-in", "Passwords, two-factor authentication and passkeys out of the box."),
+        ("🐳", "Runs anywhere", "SQLite, PostgreSQL or SQL Server, and a Dockerfile for any host."),
+    ];
+
+    private readonly (string Question, string Answer)[] faqs =
+    [
+        ("Is my data separate from other customers?", "Yes. Every organization's data is isolated and only visible to its members."),
+        ("Can I invite my team?", "Yes. Invite people by email and choose whether they're members or admins."),
+        ("Can I belong to more than one organization?", "Yes. Switch between them from the menu at any time."),
+    ];
+
+    private IReadOnlyList<BlogPost> latestPosts = [];
+    private string? jsonLd;
+
+    protected override void OnInitialized()
+    {
+        latestPosts = Blog.GetPosts().Take(3).ToList();
+        jsonLd = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "SoftwareApplication",
+            ["name"] = Site.Value.Name,
+            ["description"] = Site.Value.Description,
+            ["applicationCategory"] = "BusinessApplication",
+            ["operatingSystem"] = "Web",
+        });
+    }
+}

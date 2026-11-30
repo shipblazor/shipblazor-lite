@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SaaSStarter.Web/SaaSStarter.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SaaSStarter.Tests/SaaSStarter.Tests.csproj" />
+  </Folder>
+</Solution>

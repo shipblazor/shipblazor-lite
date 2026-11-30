@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "ShipBlazor",
+  "classifications": [
+    "Web",
+    "Blazor",
+    "SaaS",
+    "Multi-tenant"
+  ],
+  "identity": "ShipBlazor.Lite.CSharp",
+  "groupIdentity": "ShipBlazor.Lite",
+  "name": "ShipBlazor Lite",
+  "description": "Free multi-tenant SaaS starter for .NET 10 and Blazor: sign-in, organizations, roles, invitations, tenant data isolation and tests.",
+  "shortName": "shipblazor-lite",
+  "sourceName": "SaaSStarter",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "guids": [
+    "2b7f6c1e-0d4a-4f3b-9c58-6e1a7d3f20b4"
+  ],
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "exclude": [
+            "**/bin/**",
+            "**/obj/**",
+            "**/*.db",
+            "**/*.db-shm",
+            "**/*.db-wal",
+            ".vs/**",
+            ".template.config/**"
+          ]
+        }
+      ]
+    }
+  ]
+}

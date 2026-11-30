@@ -1,0 +1,30 @@
+@*
+    Pop-up notifications ("toasts") and the confirmation dialog, shared by every page. No library needed.
+
+    Notifications: give any message element data-toast and it pops up in the corner instead of sitting in the page
+    (success and info disappear after a few seconds; warnings and errors stay until closed). Without JavaScript the
+    message simply stays where it is, so nothing is lost.
+        <div class="alert alert-success" data-toast>@L["Saved."]</div>
+
+    Confirmation: give a form (or its submit button) data-confirm and the user is asked first.
+        <form ... data-confirm="@L["Delete {0}?", name]" data-confirm-text="@L["This can't be undone."]"
+              data-confirm-ok="@L["Delete"]" data-confirm-kind="danger">
+*@
+<div id="toasts" class="toasts" role="region" aria-live="polite" aria-label="@L["Notifications"]"></div>
+
+<dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <form method="dialog">
+        <div class="confirm-icon" aria-hidden="true">
+            <span class="confirm-icon-danger"><Icon Name="alert" Size="22" StrokeWidth="2" /></span>
+            <span class="confirm-icon-default"><Icon Name="help" Size="22" StrokeWidth="2" /></span>
+        </div>
+        <h2 id="confirm-title"></h2>
+        <p id="confirm-text"></p>
+        <div class="confirm-actions">
+            <button type="submit" value="cancel" class="btn btn-outline-secondary" data-default-label="@L["Cancel"]">@L["Cancel"]</button>
+            <button type="submit" value="ok" class="btn btn-primary confirm-ok" data-default-label="@L["Continue"]" autofocus>@L["Continue"]</button>
+        </div>
+    </form>
+</dialog>
+
+<template id="toast-labels" data-close="@L["Close"]"></template>

@@ -1,0 +1,55 @@
+﻿@page "/Account/RegisterConfirmation"
+
+@using System.Text
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.WebUtilities
+@using SaaSStarter.Web.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IServiceProvider Services
+@inject NavigationManager NavigationManager
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>@L["Check your email"]</PageTitle>
+
+<span class="empty-icon"><Icon Name="mail" Size="22" /></span>
+<h1>@L["Check your email"]</h1>
+<StatusMessage Message="@statusMessage" />
+<p role="alert">@L["Please check your email to confirm your account."]</p>
+@if (Outbox is not null)
+{
+    <div class="alert alert-info mt-3">
+        @L["Development mode: no email server is configured, so emails are kept in the"]
+        <a href="dev/emails" class="alert-link">@L["Email outbox"]</a>.
+    </div>
+}
+
+@code {
+    private SaaSStarter.Web.Features.Email.DevOutbox? Outbox => Services.GetService<SaaSStarter.Web.Features.Email.DevOutbox>();
+    private string? statusMessage;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? Email { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Email is null)
+        {
+            RedirectManager.RedirectTo("");
+            return;
+        }
+
+        var user = await UserManager.FindByEmailAsync(Email);
+        if (user is null)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+            statusMessage = "Error finding user for unspecified email";
+        }
+    }
+}

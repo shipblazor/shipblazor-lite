@@ -1,0 +1,234 @@
+@page "/app/members"
+@attribute [Authorize]
+@using System.ComponentModel.DataAnnotations
+@inject TenantContext Tenant
+@inject OrganizationService Organizations
+@inject InvitationService Invitations
+@inject NavigationManager Navigation
+
+<PageTitle>@L["Members"]</PageTitle>
+
+@if (current is not null)
+{
+    <PageHeader Title="Members">
+        <Description>@L["People who can access {0}.", current.Name]</Description>
+    </PageHeader>
+
+    @if (message is not null)
+    {
+        <div data-toast class="alert @(messageIsError ? "alert-danger" : "alert-success")" role="alert">
+            @message
+        </div>
+    }
+
+    <div class="row g-4">
+        <div class="@(canManage ? "col-lg-8" : "col-12")">
+            <section class="panel">
+                <div class="panel-header">
+                    <h2>@L["Team"]</h2>
+                    <span class="pill pill-neutral">@members.Count</span>
+                </div>
+                <ul class="rows member-list">
+                    @foreach (var member in members)
+                    {
+                        <li class="row-item">
+                            <Avatar Email="@member.Email" Name="@member.DisplayName" />
+                            <div class="row-main">
+                                <span class="row-title">@(member.DisplayName ?? member.Email)</span>
+                                <span class="row-sub">@(member.DisplayName is null ? L["Joined {0}", UiText.Ago(member.JoinedUtc, L)] : member.Email)</span>
+                            </div>
+                            <RolePill Role="member.Role" />
+                            @if (canManage)
+                            {
+                                <div class="row-actions" style="min-width: 34px">
+                                    @if (member.Role != OrgRole.Owner)
+                                    {
+                                        @if (current.Role == OrgRole.Owner)
+                                        {
+                                            <form method="post" @onsubmit="() => TransferAsync(member.MemberId)" @formname="@($"owner-{member.MemberId}")"
+                                                  data-confirm="@L["Make {0} the owner?", member.Email]" data-confirm-text="@L["You'll become an admin. Only the new owner can give ownership back."]" data-confirm-ok="@L["Make owner"]">
+                                                <AntiforgeryToken />
+                                                <button type="submit" class="icon-btn" title="@L["Make {0} the owner", member.Email]" aria-label="@L["Make {0} the owner", member.Email]"><Icon Name="admin" Size="17" /></button>
+                                            </form>
+                                        }
+                                        <form method="post" @onsubmit="() => RemoveAsync(member.MemberId)" @formname="@($"remove-{member.MemberId}")"
+                                              data-confirm="@L["Remove {0}?", member.Email]" data-confirm-text="@L["They lose access to this organization right away."]" data-confirm-ok="@L["Remove"]" data-confirm-kind="danger">
+                                            <AntiforgeryToken />
+                                            <button type="submit" class="icon-btn danger" title="@L["Remove {0}", member.Email]" aria-label="@L["Remove {0}", member.Email]"><Icon Name="trash" Size="17" /></button>
+                                        </form>
+                                    }
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            @if (canManage && pending.Count > 0)
+            {
+                <section class="panel pending-invitations">
+                    <div class="panel-header">
+                        <h2>@L["Pending invitations"]</h2>
+                        <span class="pill pill-warn">@pending.Count</span>
+                    </div>
+                    <ul class="rows">
+                        @foreach (var invitation in pending)
+                        {
+                            <li class="row-item">
+                                <span class="tile"><Icon Name="mail" Size="18" /></span>
+                                <div class="row-main">
+                                    <span class="row-title">@invitation.Email</span>
+                                    <span class="row-sub">@L["Invited as {0}. Expires {1:d MMM}.", L[invitation.Role.ToString()], invitation.ExpiresUtc]</span>
+                                </div>
+                                <div class="row-actions">
+                                    <form method="post" @onsubmit="() => RevokeAsync(invitation.Id)" @formname="@($"revoke-{invitation.Id}")"
+                                          data-confirm="@L["Revoke the invitation for {0}?", invitation.Email]" data-confirm-text="@L["The link in their email will stop working."]" data-confirm-ok="@L["Revoke"]" data-confirm-kind="danger">
+                                        <AntiforgeryToken />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">@L["Revoke"]</button>
+                                    </form>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
+
+        @if (canManage)
+        {
+            <div class="col-lg-4">
+                <section class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2>@L["Invite a teammate"]</h2>
+                            <p>@L["They'll get an email with a link to join."]</p>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <EditForm Model="Input" method="post" OnValidSubmit="InviteAsync" FormName="invite-member">
+                            <DataAnnotationsValidator />
+                            <label class="form-label" for="invite-email">@L["Email address"]</label>
+                            <InputText @bind-Value="Input.Email" id="invite-email" class="form-control mb-1" placeholder="name@company.com" />
+                            <ValidationMessage For="() => Input.Email" />
+                            <label class="form-label mt-3" for="invite-role">@L["Role"]</label>
+                            <InputSelect @bind-Value="Input.Role" id="invite-role" class="form-select">
+                                <option value="@OrgRole.Member">@L["Member"]</option>
+                                <option value="@OrgRole.Admin">@L["Admin"]</option>
+                            </InputSelect>
+                            <p class="small text-secondary mt-2 mb-0">@L["Admins can also invite people and manage settings."]</p>
+                            <button type="submit" class="btn btn-primary w-100 mt-3"><Icon Name="mail" Size="16" />@L["Send invitation"]</button>
+                        </EditForm>
+                    </div>
+                </section>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [SupplyParameterFromForm(FormName = "invite-member")]
+    private InviteInput Input { get; set; } = default!;
+
+    private Membership? current;
+    private bool canManage;
+    private IReadOnlyList<MemberInfo> members = [];
+    private IReadOnlyList<PendingInvitation> pending = [];
+    private string? message;
+    private bool messageIsError;
+
+    [SupplyParameterFromQuery]
+    private int? Transferred { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        if (Transferred == 1)
+        {
+            (message, messageIsError) = (L["Ownership transferred. You're now an admin."], false);
+        }
+        current = await Tenant.GetCurrentAsync();
+        if (current is null)
+        {
+            Navigation.NavigateTo("onboarding");
+            return;
+        }
+
+        canManage = current.Role >= OrgRole.Admin;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        members = await Organizations.GetMembersAsync(current!.OrganizationId);
+        pending = canManage ? await Invitations.GetPendingAsync(current.OrganizationId) : [];
+    }
+
+    private async Task InviteAsync()
+    {
+        if (current is null || !canManage)
+        {
+            return;
+        }
+
+        var userId = await Tenant.GetUserIdAsync();
+        var result = await Invitations.InviteAsync(current.OrganizationId, userId!, Input.Email, Input.Role,
+            token => Navigation.ToAbsoluteUri($"invite/{token}").AbsoluteUri);
+
+        (message, messageIsError) = result switch
+        {
+            InviteResult.Sent => (L["Invitation sent to {0}.", Input.Email].Value, false),
+            _ => (L["{0} is already a member.", Input.Email].Value, true),
+        };
+
+        if (result == InviteResult.Sent)
+        {
+            Input = new();
+        }
+        await LoadAsync();
+    }
+
+    private async Task RevokeAsync(Guid invitationId)
+    {
+        if (current is null || !canManage)
+        {
+            return;
+        }
+
+        await Invitations.RevokeAsync(current.OrganizationId, invitationId);
+        (message, messageIsError) = (L["Invitation revoked."], false);
+        await LoadAsync();
+    }
+
+    private async Task TransferAsync(Guid memberId)
+    {
+        var userId = await Tenant.GetUserIdAsync();
+        if (current is not { Role: OrgRole.Owner } || userId is null)
+        {
+            return;
+        }
+        if (await Organizations.TransferOwnershipAsync(current.OrganizationId, userId, memberId))
+        {
+            Navigation.NavigateTo("app/members?transferred=1");
+        }
+    }
+
+    private async Task RemoveAsync(Guid memberId)
+    {
+        if (current is null || !canManage)
+        {
+            return;
+        }
+
+        var removed = await Organizations.RemoveMemberAsync(current.OrganizationId, memberId);
+        (message, messageIsError) = removed ? (L["Member removed."], false) : (L["That member can't be removed."], true);
+        await LoadAsync();
+    }
+
+    private sealed class InviteInput
+    {
+        [Required, EmailAddress, StringLength(256)]
+        public string Email { get; set; } = "";
+
+        public OrgRole Role { get; set; } = OrgRole.Member;
+    }
+}

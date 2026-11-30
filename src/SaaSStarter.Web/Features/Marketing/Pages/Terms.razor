@@ -1,0 +1,17 @@
+@page "/terms"
+@layout MarketingLayout
+@using Microsoft.Extensions.Options
+@inject IOptions<SiteOptions> Site
+
+<Seo Title="@L["Terms of Service"]" />
+
+<section class="py-5">
+    <div class="container" style="max-width:760px">
+        <h1 class="fw-bold mb-4">@L["Terms of Service"]</h1>
+        <div class="alert alert-warning">
+            Placeholder. Replace this page with your own Terms of Service before launch. Have it reviewed by a lawyer for the countries you sell in.
+        </div>
+        <p>This Terms of Service applies to @Site.Value.Name, operated by @Site.Value.CompanyName.</p>
+        <p>Questions? Contact <a href="mailto:@Site.Value.SupportEmail">@Site.Value.SupportEmail</a>.</p>
+    </div>
+</section>

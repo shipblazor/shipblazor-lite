@@ -1,0 +1,43 @@
+@inherits LayoutComponentBase
+@using Microsoft.Extensions.Options
+@inject UserPreferences Prefs
+@inject IOptions<SiteOptions> Site
+
+@* Sign-in, sign-up and password pages: brand panel on the left, the form on the right. *@
+
+<div class="auth-shell">
+    <aside class="auth-aside">
+        <a class="brand" href=""><span class="brand-mark">@Site.Value.Name[..1]</span>@Site.Value.Name</a>
+        <div class="auth-quote">
+            <h2>@L[Site.Value.Tagline]</h2>
+            <p>@L[Site.Value.Description]</p>
+            <ul class="auth-points">
+                <li><Icon Name="members" />@L["A shared workspace for your whole team"]</li>
+                <li><Icon Name="admin" />@L["Your data stays private to your organization"]</li>
+                <li><Icon Name="sparkles" />@L["Free to start, upgrade any time"]</li>
+            </ul>
+        </div>
+        <div class="auth-foot">© @DateTime.UtcNow.Year @Site.Value.CompanyName</div>
+    </aside>
+    <main class="auth-main">
+        <div class="auth-tools">
+            @if (Prefs.Cultures.Count > 1)
+            {
+                <details class="dropdown">
+                    <summary class="icon-btn" title="@L["Language"]"><Icon Name="languages" /></summary>
+                    <div class="menu menu-end"><LanguageLinks /></div>
+                </details>
+            }
+            <button type="button" class="icon-btn" data-toggle-theme title="@L["Switch theme"]"><Icon Name="moon" Class="theme-icon-dark" /><Icon Name="sun" Class="theme-icon-light" /></button>
+        </div>
+        <div class="auth-card">
+            @Body
+        </div>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    @L["Something went wrong on this page."]
+    <a href="." class="reload">@L["Reload"]</a>
+    <span class="dismiss" title="@L["Dismiss"]">×</span>
+</div>
